@@ -115,7 +115,7 @@
 
   // ---------- pelanggaran ----------
   function formPelanggaran(ref, r, done) {
-    var pk = r ? null : santriPicker(), kat = null;
+    var pk = r ? null : santriPicker(), kat = null, baru = null;
     var defs = [{ k: 'tanggal', label: 'Tanggal kejadian', type: 'date', past: true, req: true, val: r ? r.tanggal : X.today() }, { k: 'waktu', label: 'Waktu kejadian', type: 'time', val: r ? r.waktu : '' }, { k: 'kategori_id', label: 'Kategori pelanggaran', type: 'select', options: opts(ref.kategori_pelanggaran), req: true, val: r ? r.kategori_id : '' }, { k: 'lokasi', label: 'Lokasi kejadian', val: r ? r.lokasi : '' },
       { k: 'deskripsi', label: 'Deskripsi kejadian', type: 'area', req: true, val: r ? r.deskripsi : '', max: 2000 }, { k: 'catatan', label: 'Catatan tambahan', type: 'area', val: r ? r.catatan : '', max: 1000 }];
     if (r) defs.push({ k: 'alasan_koreksi', label: 'Alasan koreksi', type: 'area', req: true, help: 'Wajib; tercatat bersama nilai sebelum dan sesudah.', max: 500 });
@@ -125,8 +125,24 @@
       submit: function (v) {
         if (r) { v.konfirmasi = true; return api('PATCH', '/keamanan/pelanggaran/' + r.id, Object.assign(v, { kategori_id: v.kategori_id })); }
         if (!pk.get()) { pk.err('Pilih santri terlebih dahulu.'); return Promise.reject({ message: 'Pilih santri terlebih dahulu.' }); }
-        v.santri_id = pk.get().id; v.konfirmasi = true; return api('POST', '/keamanan/pelanggaran', v).then(function (d) { var f = ff.file(); return f ? api('PUT', '/keamanan/pelanggaran/' + d.id + '/lampiran', f).then(function () { return d; }, function (e) { toast('Tersimpan, tetapi lampiran gagal: ' + e.message, true); return d; }) : d; });
-      }, done: done });
+        var sn = pk.get(), vv = Object.assign({}, v); v.santri_id = sn.id; v.konfirmasi = true; return api('POST', '/keamanan/pelanggaran', v).then(function (d) { baru = { s: sn, v: vv, d: d }; var f = ff.file(); return f ? api('PUT', '/keamanan/pelanggaran/' + d.id + '/lampiran', f).then(function () { return d; }, function (e) { toast('Tersimpan, tetapi lampiran gagal: ' + e.message, true); return d; }) : d; });
+      }, done: function (res) {
+        if (done) done(res);
+        if (r || !baru) return;
+        var b = baru, kn = (ref.kategori_pelanggaran.filter(function (k) { return String(k.id) === String(b.v.kategori_id); })[0] || {}).nama || '';
+        X.confirmDialog({ title: 'Lanjut ke pembinaan?', text: 'Pelanggaran ' + b.d.nomor + ' atas nama ' + b.s.nama + ' sudah dicatat. Klik “Ya” untuk langsung mencatat pembinaannya; data santri dan pelanggaran terisi otomatis. Pilih Batal bila pembinaan dicatat nanti.', confirmLabel: 'Ya, catat pembinaan' }).then(function (c) {
+          if (c) bukaPembinaanDari(b.s, { id: b.d.id, nomor: b.d.nomor, kategori: kn, tanggal: b.v.tanggal }, b.v.deskripsi, 'baru', done);
+        });
+      } });
+  }
+  // buka formulir pembinaan dari sebuah pelanggaran; setelah tersimpan, status pelanggaran 'baru' otomatis menjadi 'proses'
+  function bukaPembinaanDari(santri, pel, deskripsi, statusPlg, selesai) {
+    loadRef().then(function (ref) {
+      formPembinaan(ref, null, function (r) {
+        var t = statusPlg === 'baru' ? api('POST', '/keamanan/pelanggaran/' + pel.id + '/status', { konfirmasi: true, status: 'proses' }).catch(function () { }) : Promise.resolve();
+        t.then(function () { if (selesai) selesai(r); });
+      }, { santri: santri, pel: pel, alasan: deskripsi });
+    }).catch(fail);
   }
   function detailPelanggaran(id, reload) {
     api('GET', '/keamanan/pelanggaran/' + id).then(function (d) {
@@ -138,6 +154,7 @@
         var a = [btn('Tutup', close, { ghost: true })]; if (p.batal) return a;
         a.unshift(btn('Batalkan', function () { X.confirmDialog({ title: 'Batalkan catatan ' + p.nomor + '?', text: 'Catatan tidak dihapus; tetap tersimpan sebagai dibatalkan dengan alasan.', reason: 'required', reasonLabel: 'Alasan pembatalan *', danger: true, confirmLabel: 'Ya, batalkan' }).then(function (c) { if (c) api('POST', '/keamanan/pelanggaran/' + id + '/batal', { konfirmasi: true, alasan: c.alasan }).then(function () { close(); toast('Catatan dibatalkan.'); reload(); }).catch(fail); }); }, { ghost: true, danger: true }));
         a.unshift(btn('Koreksi', function () { close(); loadRef().then(function (ref) { formPelanggaran(ref, p, reload); }); }, { ghost: true }));
+        a.unshift(btn('Buat pembinaan', function () { close(); bukaPembinaanDari({ id: p.santri_id, nama: p.nama, nis: p.nis }, { id: p.id, nomor: p.nomor, kategori: p.kategori, tanggal: p.tanggal }, p.deskripsi, p.status, reload); }, { sm: true }));
         Object.keys(ST_PLG).filter(function (k) { return k !== p.status; }).forEach(function (k) { a.unshift(btn('→ ' + ST_PLG[k][0], function () { X.confirmDialog({ title: 'Ubah status menjadi “' + ST_PLG[k][0] + '”?', text: 'Perubahan status tercatat di riwayat.', confirmLabel: 'Ya, ubah' }).then(function (c) { if (c) api('POST', '/keamanan/pelanggaran/' + id + '/status', { konfirmasi: true, status: k }).then(function () { close(); toast('Status diperbarui.'); reload(); }).catch(fail); }); }, { ghost: true, sm: true })); });
         return a;
       }, { wide: true });
@@ -158,12 +175,16 @@
 
   // ---------- pembinaan ----------
   function formPembinaan(ref, r, done, pre) {
-    var pk = r ? null : santriPicker(), pel = h('select', null, h('option', { value: '', text: 'Tanpa pelanggaran (mandiri)' }));
+    var pk = null, pel = h('select', null, h('option', { value: '', text: 'Tanpa pelanggaran (mandiri)' }));
     function loadPel(s) { pel.innerHTML = ''; pel.appendChild(h('option', { value: '', text: 'Tanpa pelanggaran (mandiri)' })); api('GET', '/keamanan/pelanggaran' + qs({ santri_id: s.id, size: 50 })).then(function (d) { d.rows.forEach(function (p) { pel.appendChild(h('option', { value: p.id, text: p.nomor + ' · ' + p.kategori + ' · ' + fmtDate(p.tanggal) })); }); }).catch(function () { }); }
-    if (!r) pk = santriPicker(loadPel);
+    if (!r && !pre) pk = santriPicker(loadPel);
+    if (pre) {   // dibuka dari pelanggaran: santri dan pelanggaran sudah terisi, tidak perlu mengisi ulang
+      var ps = pre.santri; pel.innerHTML = ''; pel.appendChild(h('option', { value: pre.pel.id, text: pre.pel.nomor + ' · ' + pre.pel.kategori + (pre.pel.tanggal ? ' · ' + fmtDate(pre.pel.tanggal) : '') })); pel.value = pre.pel.id; pel.disabled = true;
+      pk = { el: h('div', { class: 'note' }, h('b', { text: ps.nama }), ' ' + (ps.nis || 'NIS belum diisi') + ' — pembinaan untuk pelanggaran ' + pre.pel.nomor + '. Data santri sudah terisi otomatis.'), get: function () { return ps; }, err: function () { } };
+    }
     var jenis = ref.jenis_pembinaan.length ? { k: 'jenis_id', label: 'Bentuk pembinaan', type: 'select', options: opts(ref.jenis_pembinaan), val: r ? r.jenis_id || '' : '' } : { k: 'jenis', label: 'Bentuk pembinaan', req: true, val: r ? r.jenis : '', help: 'Belum ada jenis di pengaturan; ketik bebas.' };
     var defs = [{ k: 'tanggal', label: 'Tanggal pembinaan', type: 'date', past: true, req: true, val: r ? r.tanggal : X.today() }, jenis, { k: 'pembina', label: 'Petugas pembina', req: true, val: r ? r.pembina : (X.S.user.nama || X.S.user.username) }, { k: 'tanggal_tindak', label: 'Tanggal tindak lanjut', type: 'date', val: r ? r.tanggal_tindak || '' : '' },
-      { k: 'alasan', label: 'Alasan / catatan pembinaan', type: 'area', req: true, val: r ? r.alasan : '' }, { k: 'hasil', label: 'Hasil pembinaan', type: 'area', val: r ? r.hasil || '' : '' }, { k: 'rencana', label: 'Rencana tindak lanjut', type: 'area', val: r ? r.rencana || '' : '' }];
+      { k: 'alasan', label: 'Alasan / catatan pembinaan', type: 'area', req: true, val: r ? r.alasan : (pre && pre.alasan ? pre.alasan : '') }, { k: 'hasil', label: 'Hasil pembinaan', type: 'area', val: r ? r.hasil || '' : '' }, { k: 'rencana', label: 'Rencana tindak lanjut', type: 'area', val: r ? r.rencana || '' : '' }];
     if (r) defs.push({ k: 'alasan_koreksi', label: 'Alasan koreksi', type: 'area', req: true, max: 500 });
     formModal(r ? 'Koreksi pembinaan ' + r.nomor : 'Catat pembinaan', defs, { wide: true, before: r ? [] : [pk.el, field('Terkait pelanggaran (opsional)', pel, null, true)], ok: 'Pembinaan tersimpan.', confirm: { title: 'Simpan catatan pembinaan?', text: 'Catatan pembinaan bersifat internal dan tidak dihapus permanen.', confirmLabel: 'Ya, simpan' },
       submit: function (v) { v.konfirmasi = true; if (r) { if (v.jenis_id === '') delete v.jenis_id; return api('PATCH', '/keamanan/pembinaan/' + r.id, v); } if (!pk.get()) { pk.err('Pilih santri terlebih dahulu.'); return Promise.reject({ message: 'Pilih santri terlebih dahulu.' }); } v.santri_id = pk.get().id; if (pel.value) v.pelanggaran_id = pel.value; return api('POST', '/keamanan/pembinaan', v); }, done: done });
