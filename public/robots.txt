@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
+Allow: /api/sima/pub/
 Disallow: /sima
 Disallow: /api/
 
-Sitemap: https://www.ponpesalhidayahinduk.my.id/sitemap.xml
+Sitemap: https://ponpesalhidayahinduk.my.id/sitemap.xml
