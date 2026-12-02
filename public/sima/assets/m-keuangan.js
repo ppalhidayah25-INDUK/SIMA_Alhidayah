@@ -145,7 +145,16 @@
       var ex = [{ t: 'Aksi', f: function (x) { return h('div', { class: 'acts' }, btn('Detail', function () { detailTagihan(x.id, function () { lv.reload(); }); }, { ghost: true, sm: true }), x.status_bayar === 'belum' || x.status_bayar === 'sebagian' ? btn('Bayar', function () { location.hash = R + 'pembayaran?santri=' + x.santri_id; }, { sm: true }) : null); } }];
       lv = X.listView({ endpoint: '/keuangan/tagihan', search: 'Cari nama atau NIS', cols: tagihanCols(ex), defSort: 'dibuat', defDir: 'desc', filters: filtersFor(r), emptyEl: empty('Belum ada tagihan', r.kategori_tagihan.length ? 'Klik “Buat tagihan”. Tidak ada tagihan atau nominal bawaan.' : 'Siapkan kategori tagihan di menu Kategori, lalu buat tagihan.', 'wallet'),
         onLoaded: function (d, setOpt) { if (d.pilihan) setOpt('periode_tagihan', d.pilihan.periode.map(function (p) { return { v: p, l: periodeLabel(p) }; })); sum.innerHTML = ''; sum.appendChild(summaryBar(d, [['Jumlah tagihan', d.ringkasan.n], ['Total tagihan', rp(d.ringkasan.nominal)], ['Total dibayar', rp(d.ringkasan.dibayar)], ['Total sisa', rp(d.ringkasan.sisa)]])); } });
-      var sum = h('div'); P.body.appendChild(h('div', { class: 'tools tools--end' }, btn('Buat tagihan', function () { formTagihan(r, function () { lv.reload(); }); }, { icon: 'plus' })));
+      function hapusMassal() {
+        var f = Object.assign({}, lv.state.f || {}, { q: lv.state.q || '' });
+        if (!f.kategori_id || !f.periode_tagihan) { toast('Pilih dulu Jenis tagihan dan Periode pada filter di atas, lalu klik Hapus massal.', true); return; }
+        api('POST', '/keuangan/tagihan/hapus-massal', { filter: f, dry: true }).then(function (d) {
+          if (!d.akan_dihapus) { toast(d.punya_pembayaran ? 'Semua tagihan terfilter sudah punya pembayaran, tidak dapat dihapus. Gunakan Batalkan.' : 'Tidak ada tagihan yang cocok dengan filter.', true); return; }
+          X.confirmDialog({ title: 'Hapus ' + d.akan_dihapus + ' tagihan secara permanen?', text: d.akan_dihapus + ' tagihan sesuai filter yang sedang dipilih (jenis, periode' + (f.kelompok ? ', kelompok' : '') + (f.q ? ', pencarian' : '') + ') akan dihapus dan tidak bisa dikembalikan.' + (d.punya_pembayaran ? ' ' + d.punya_pembayaran + ' tagihan yang sudah ada pembayarannya TIDAK ikut dihapus.' : '') + ' Catatan penghapusan tetap tersimpan di riwayat audit.', warn: 'Periksa filter sekali lagi. Hanya tagihan yang tampil sesuai filter ini yang dihapus.', reason: 'required', reasonLabel: 'Alasan penghapusan *', danger: true, confirmLabel: 'Ya, hapus ' + d.akan_dihapus + ' tagihan' })
+            .then(function (c) { if (c) api('POST', '/keuangan/tagihan/hapus-massal', { filter: f, konfirmasi: true, alasan: c.alasan, jumlah: d.akan_dihapus }).then(function (x) { toast(x.dihapus + ' tagihan dihapus.'); lv.reload(); }).catch(fail); });
+        }).catch(fail);
+      }
+      var sum = h('div'); P.body.appendChild(h('div', { class: 'tools tools--end' }, btn('Hapus massal', hapusMassal, { ghost: true, danger: true }), btn('Buat tagihan', function () { formTagihan(r, function () { lv.reload(); }); }, { icon: 'plus' })));
       P.body.appendChild(sum); P.body.appendChild(lv.el); return P.el;
     });
   }
