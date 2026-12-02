@@ -223,12 +223,14 @@
   Object.assign(SIMA, { h: h, add: add, ico: ico, toast: toast, fmtTime: fmtTime, fmtDate: fmtDate, val: val, today: today, qs: qs, JK: JK, ORTU: ORTU, api: api, berkasUrl: berkasUrl, empty: empty, head: head, stat: stat, pill: pill, activePill: activePill, btn: btn, link: link, avatar: avatar,
     table: table, pager: pager, listView: listView, modal: modal, confirmDialog: confirmDialog, buildForm: buildForm, tabsView: tabsView, dl: dl, errNote: errNote, section: section, grid: grid, ready: false });
 
-// ---------- login ---------- (ganti SELURUH fungsi renderLogin lama dengan ini)
+  // ---------- login ----------  (tampilan terbagi dua: sapaan + identitas di kiri, formulir di kanan)
   function renderLogin(msg) {
     root.innerHTML = '';
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     var err = h('p', { class: 'lg__err', role: 'alert', hidden: !msg, text: msg || '' });
-    var id = h('input', { id: 'lgId', name: 'identifier', type: 'text', autocomplete: 'username', required: true, maxlength: '120', placeholder: ' ' });
-    var pw = h('input', { id: 'lgPw', name: 'password', type: 'password', autocomplete: 'current-password', required: true, maxlength: '200', placeholder: ' ' });
+    var idE = h('span', { class: 'lg__fe', id: 'lgIdE' }), pwE = h('span', { class: 'lg__fe', id: 'lgPwE' });
+    var id = h('input', { id: 'lgId', name: 'identifier', type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true, maxlength: '120', placeholder: ' ', 'aria-describedby': 'lgIdE' });
+    var pw = h('input', { id: 'lgPw', name: 'password', type: 'password', autocomplete: 'current-password', required: true, maxlength: '200', placeholder: ' ', 'aria-describedby': 'lgPwE' });
     var EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
     var EYE_OFF = '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
     var eye = h('button', { class: 'lg__eye', type: 'button', 'aria-label': 'Tampilkan password', 'aria-pressed': 'false', onclick: function () {
@@ -237,24 +239,63 @@
       eye.querySelector('svg').innerHTML = show ? EYE_OFF : EYE; pw.focus();
     } });
     eye.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + EYE + '</svg>';
-    var b = h('button', { class: 'lg__go', type: 'submit', text: 'Masuk' });
+    var fId = h('div', { class: 'lg__f', style: '--i:3' }, id, h('label', { for: 'lgId', text: 'Username atau email' }), idE);
+    var fPw = h('div', { class: 'lg__f', style: '--i:4' }, pw, h('label', { for: 'lgPw', text: 'Password' }), eye, pwE);
+    var caps = h('p', { class: 'lg__caps', hidden: true, text: 'Caps Lock sedang aktif.' });
+    function capsCheck(e) { if (e.getModifierState) caps.hidden = !e.getModifierState('CapsLock'); }
+    pw.addEventListener('keydown', capsCheck); pw.addEventListener('keyup', capsCheck); pw.addEventListener('blur', function () { caps.hidden = true; });
+    var b = h('button', { class: 'lg__go', type: 'submit', style: '--i:5', text: 'Masuk' });
+    var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    function setBtn(s) {
+      b.className = 'lg__go' + (s === 'load' ? ' is-load' : s === 'ok' ? ' is-ok' : ''); b.disabled = s !== 'idle'; b.innerHTML = '';
+      b.setAttribute('aria-busy', s === 'load' ? 'true' : 'false');
+      if (s === 'load') { b.appendChild(h('span', { class: 'lg__spin', 'aria-hidden': 'true' })); b.appendChild(document.createTextNode('Memeriksa…')); }
+      else if (s === 'ok') { var c = h('span', { class: 'lg__ck' }); c.innerHTML = CHECK; b.appendChild(c); b.appendChild(document.createTextNode('Berhasil masuk')); }
+      else b.appendChild(document.createTextNode('Masuk'));
+    }
+    function clearErr() { err.hidden = true; [fId, fPw].forEach(function (f) { f.classList.remove('bad'); }); idE.textContent = ''; pwE.textContent = ''; }
+    function mark(f, span, t) { f.classList.add('bad'); span.textContent = t; }
+    function showErr(t) { err.hidden = false; err.textContent = t; }
+    function shake() { form.classList.remove('is-shake'); void form.offsetWidth; form.classList.add('is-shake'); }
+    // pesan galat yang ramah (tidak membocorkan apakah akun ada atau tidak)
+    function humane(e) {
+      var m = e && e.message || '';
+      if (!e || e.status === undefined) return 'Belum bisa terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi.';
+      if (e.status === 429 || /terlalu banyak|tunggu|kunci|nonaktif/i.test(m)) return m || 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.';
+      if (e.status === 400 || e.status === 401 || e.status === 403) return 'Username/email atau password belum cocok. Coba periksa lagi, ya.';
+      if (e.status >= 500) return 'Server sedang bermasalah. Coba lagi sebentar lagi.';
+      return m || 'Belum bisa masuk. Silakan coba lagi.';
+    }
+    var page;
     var form = h('form', { class: 'lg__card', novalidate: true, onsubmit: function (e) {
-      e.preventDefault();
-      if (!id.value.trim() || !pw.value) { err.hidden = false; err.textContent = 'Username/email dan password wajib diisi.'; return; }
-      b.disabled = true; b.textContent = 'Memeriksa…';
+      e.preventDefault(); clearErr();
+      var bad = false;
+      if (!id.value.trim()) { mark(fId, idE, 'Isi username atau email dulu, ya.'); bad = true; }
+      if (!pw.value) { mark(fPw, pwE, 'Password belum diisi.'); bad = true; }
+      if (bad) { shake(); (id.value.trim() ? pw : id).focus(); return; }
+      setBtn('load');
       fetch('/api/sima/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: id.value.trim(), password: pw.value }) })
-        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-        .then(function (r) { if (!r.ok) throw new Error(r.j.error || 'Login gagal.'); pw.value = ''; return boot(); })
-        .catch(function (e) { err.hidden = false; err.textContent = e.message; b.disabled = false; b.textContent = 'Masuk'; pw.value = ''; pw.type = 'password'; pw.focus(); });
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+        .then(function (r) { if (!r.ok) { var x = new Error(r.j.error || ''); x.status = r.status; throw x; } pw.value = ''; setBtn('ok'); })
+        .then(function () { return new Promise(function (ok) { setTimeout(ok, reduce ? 0 : 650); }); })
+        .then(function () { if (reduce) return; page.classList.add('is-leaving'); return new Promise(function (ok) { setTimeout(ok, 420); }); })
+        .then(function () { return boot(); })
+        .catch(function (e) { setBtn('idle'); showErr(humane(e)); shake(); pw.value = ''; pw.type = 'password'; eye.querySelector('svg').innerHTML = EYE; pw.focus(); });
     } },
-      h('h2', { text: 'Masuk ke SIMA' }), h('p', { class: 'csub', text: 'Selamat datang di Manajamen PP.Alhidayah Induk.' }), err,
-      h('div', { class: 'lg__f' }, id, h('label', { for: 'lgId', text: 'Username atau email' })),
-      h('div', { class: 'lg__f' }, pw, h('label', { for: 'lgPw', text: 'Password' }), eye), b);
+      h('h2', { text: 'Masuk', style: '--i:1' }), h('p', { class: 'csub', style: '--i:2', text: 'Pakai username atau email akun SIMA Anda.' }), err, fId, fPw, caps, b,
+      h('p', { class: 'lg__help', style: '--i:6', text: 'Lupa password? Hubungi Super Admin pondok untuk mengaturnya ulang.' }));
+    var logo = h('img', { src: '/logo.png', alt: 'Logo Al Hidayah', onerror: function () { this.replaceWith(ico('mosque')); } });
+    var art = h('section', { class: 'lg__art' },
+      h('div', { class: 'lg__logo', style: '--i:0' }, logo),
+      h('p', { class: 'lg__kicker', style: '--i:1', text: 'Sistem Informasi Manajemen Al Hidayah Induk' }),
+      h('h1', { class: 'lg__hello', style: '--i:2', text: 'Selamat datang kembali' }),
+      h('p', { class: 'lg__lead', style: '--i:3', text: 'Masuk untuk melanjutkan pengelolaan data santri, keuangan, keamanan, dan pendidikan pondok.' }),
+      h('ul', { class: 'lg__chips', style: '--i:4', 'aria-label': 'Isi SIMA' }, ['Data santri', 'Keuangan', 'Keamanan', 'Pendidikan', 'Berita dan galeri'].map(function (t) { return h('li', { text: t }); })),
+      h('p', { class: 'lg__org', style: '--i:5', text: 'Pondok Pesantren Alhidayah Induk' }));
+    var side = h('div', { class: 'lg__formside' }, form, h('a', { class: 'lg__back', href: '/', text: '← Kembali ke website pondok' }));
     var bg = h('div', { class: 'lg__bg', 'aria-hidden': 'true' }, h('i', { class: 'lg__orb lg__orb--1' }), h('i', { class: 'lg__orb lg__orb--2' }), h('i', { class: 'lg__orb lg__orb--3' }));
-    root.appendChild(h('div', { class: 'lg' }, bg,
-      h('div', { class: 'lg__box' },
-        h('div', { class: 'lg__brand' },   h('div', { class: 'lg__logo' }, h('img', { src: '/logo.png', alt: 'Logo Al Hidayah', onerror: function () { this.replaceWith(ico('mosque')); } })), h('b', { text: 'Sistem Informasi Manajemen Al Hidayah Induk' })),
-        form, h('a', { class: 'lg__back', href: '/', text: '← Kembali ke website pondok' }))));
+    page = h('div', { class: 'lg' }, bg, h('div', { class: 'lg__split' }, art, side));
+    root.appendChild(page);
     id.focus();
   }
 
