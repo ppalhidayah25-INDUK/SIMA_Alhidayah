@@ -3,7 +3,7 @@
   'use strict';
   var X = window.SIMA, K = X.kit, h = X.h, api = X.api, toast = X.toast, empty = X.empty, btn = X.btn, pill = X.pill, selectEl = K.selectEl;
   function fail(e) { toast(e.message, true); }
-  var ST = { valid: ['Lolos', 'ok'], peringatan: ['Perlu diperbaiki (tetap diimpor)', 'info'], gagal: ['Gagal (tidak diimpor)', 'off'], duplikat: ['Duplikat (dilewati)', 'off'] };
+  var ST = { valid: ['Lolos', 'ok'], peringatan: ['Perlu diperbaiki (tetap diimpor)', 'info'], gagal: ['Gagal (tidak diimpor)', 'off'], duplikat: ['Duplikat (dilewati)', 'off'], mirip: ['Kemungkinan dobel (dilewati)', 'info'] };
   var STAT_RIW = { pratinjau: ['Menunggu konfirmasi', 'info'], selesai: ['Selesai', 'ok'], dibatalkan: ['Dibatalkan', 'off'], gagal: ['Gagal', 'off'] };
 
   X.views.impor = function () {
@@ -32,9 +32,11 @@
         fr.readAsDataURL(f);
       });
       function pratinjau(r) {
-        out.innerHTML = ''; var imp = r.valid + r.peringatan, skip = r.gagal + r.duplikat, ack = h('input', { type: 'checkbox', id: 'impAck' });
+        out.innerHTML = ''; var imp = r.valid + r.peringatan, skip = r.gagal + r.duplikat, ack = h('input', { type: 'checkbox', id: 'impAck' }), mirip = r.mirip || 0, ackM = h('input', { type: 'checkbox', id: 'impMirip' });
+        function tot() { return imp + (mirip && ackM.checked ? mirip : 0); }
+        ackM.addEventListener('change', function () { var b = out.querySelector('.tools--end .btn'); if (b) { b.textContent = 'Impor ' + tot() + ' baris'; b.disabled = !tot(); } });
         out.appendChild(h('section', { class: 'panel stack-s' }, h('h2', { text: 'Pratinjau: ' + r.label }),
-          h('div', { class: 'stats' }, [X.stat('Total baris', r.total, ''), X.stat('Akan diimpor', imp, r.peringatan + ' perlu diperbaiki'), X.stat('Gagal', r.gagal, r.gagal ? 'perbaiki di berkas' : ''), X.stat('Duplikat', r.duplikat, r.duplikat ? 'dilewati' : '')]),
+          h('div', { class: 'stats' }, [X.stat('Total baris', r.total, ''), X.stat('Akan diimpor', imp, r.peringatan + ' perlu diperbaiki'), X.stat('Gagal', r.gagal, r.gagal ? 'perbaiki di berkas' : ''), X.stat('Duplikat', r.duplikat, r.duplikat ? 'dilewati' : '')].concat(mirip ? [X.stat('Kemungkinan dobel', mirip, 'dilewati kecuali dicentang')] : [])),
           r.kolom_diabaikan && r.kolom_diabaikan.length ? h('p', { class: 'note note--warn', text: 'Kolom tidak dikenali dan diabaikan: ' + r.kolom_diabaikan.join(', ') }) : null,
           h('p', { class: 'muted', text: 'Belum ada data yang disimpan. Pratinjau menampilkan hingga 100 baris pertama.' }),
           h('div', { class: 'scroll' }, X.table([{ t: 'Baris', k: 'baris' }, { t: 'Status', f: function (x) { return pill(ST[x.status][0], ST[x.status][1]); } }, { t: 'Data', f: function (x) { return x.ringkas.join(' · '); } }, { t: 'Keterangan', f: function (x) { return x.pesan.join(' | ') || '—'; } }], r.pratinjau)),
@@ -42,12 +44,13 @@
           h('div', { class: 'tools tools--start' }, h('a', { class: 'btn btn--ghost', href: '/api/sima/impor/' + r.id + '?format=xlsx', text: 'Unduh daftar masalah (Excel)' }),
             btn('Batalkan', function () { api('POST', '/impor/' + r.id + '/batal', { konfirmasi: true }).then(function () { out.innerHTML = ''; toast('Pratinjau dibatalkan. Tidak ada data yang disimpan.'); loadHist(); }).catch(fail); }, { ghost: true })),
           skip ? h('label', { class: 'check' }, ack, ' Saya mengerti ' + skip + ' baris (gagal/duplikat) akan dilewati dan tidak disimpan.') : null,
+          mirip ? h('div', { class: 'note note--warn' }, h('p', { text: mirip + ' baris punya nama dan tanggal lahir yang sama dengan data lain (di database atau di dalam berkas). Baris ini tidak diimpor kecuali Anda mencentang di bawah. Lihat kolom Keterangan untuk melihat siapa yang mirip.' }), h('label', { class: 'check' }, ackM, ' Tetap impor ' + mirip + ' baris kemungkinan dobel ini (bukan orang yang sama).')) : null,
           h('div', { class: 'tools tools--end' }, btn('Impor ' + imp + ' baris', function (ev) {
-            if (!imp) { toast('Tidak ada baris yang lolos validasi. Perbaiki berkas lalu periksa ulang.', true); return; }
+            if (!tot()) { toast('Tidak ada baris yang lolos validasi. Perbaiki berkas lalu periksa ulang.', true); return; }
             if (skip && !ack.checked) { toast('Centang persetujuan pelewatan baris terlebih dahulu.', true); return; }
-            X.confirmDialog({ title: 'Simpan ' + imp + ' baris ke database?', text: 'Semua baris disimpan dalam satu proses: bila ada kegagalan, tidak ada yang tersimpan. Data yang sudah ada tidak diubah. Pastikan Anda sudah membuat backup.', confirmLabel: 'Ya, impor' }).then(function (c) {
+            X.confirmDialog({ title: 'Simpan ' + tot() + ' baris ke database?', text: 'Semua baris disimpan dalam satu proses: bila ada kegagalan, tidak ada yang tersimpan. Data yang sudah ada tidak diubah. Pastikan Anda sudah membuat backup.', confirmLabel: 'Ya, impor' }).then(function (c) {
               if (!c) return; ev.target.disabled = true;
-              api('POST', '/impor/' + r.id + '/jalankan', { konfirmasi: true, lewati: true }).then(function (x) { out.innerHTML = ''; out.appendChild(h('section', { class: 'panel stack-s' }, h('h2', { text: 'Impor selesai' }), K.kv([['Jenis data', x.label], ['Berhasil disimpan', x.diimpor], ['Gagal (dilewati)', x.gagal], ['Duplikat (dilewati)', x.duplikat], ['Perlu diperbaiki (tetap diimpor)', x.peringatan], ['Verifikasi', x.verifikasi]]))); toast('Impor selesai: ' + x.diimpor + ' baris.'); loadHist(); }).catch(function (e) { ev.target.disabled = false; toast(e.message, true); });
+              api('POST', '/impor/' + r.id + '/jalankan', { konfirmasi: true, lewati: true, sertakan_mirip: !!(mirip && ackM.checked) }).then(function (x) { out.innerHTML = ''; out.appendChild(h('section', { class: 'panel stack-s' }, h('h2', { text: 'Impor selesai' }), K.kv([['Jenis data', x.label], ['Berhasil disimpan', x.diimpor], ['Gagal (dilewati)', x.gagal], ['Duplikat (dilewati)', x.duplikat], ['Kemungkinan dobel (dilewati)', x.mirip_dilewati || 0], ['Kemungkinan dobel (disertakan)', x.mirip_diimpor || 0], ['Perlu diperbaiki (tetap diimpor)', x.peringatan], ['Verifikasi', x.verifikasi]]))); toast('Impor selesai: ' + x.diimpor + ' baris.'); loadHist(); }).catch(function (e) { ev.target.disabled = false; toast(e.message, true); });
             });
           }, { disabled: !imp }))));
         try { out.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
