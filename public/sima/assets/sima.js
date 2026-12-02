@@ -70,18 +70,49 @@
     return h('span', { class: 'av av--' + (size || 's') + ' av--t', 'aria-hidden': 'true', text: c });
   }
 
-  // tabel; stack = jadi kartu pada layar kecil
+  // tabel; di HP: kartu (ringkas + "Lihat detail") atau tabel geser samping dengan kolom nama menempel.
+  // Kolom boleh ditandai c.pri = true (tampil di kartu) atau c.act = true (tombol aksi). Tanpa tanda: 3 kolom pertama tampil, kolom "Aksi" selalu tampil.
+  var TBL_MODE = (function () { try { return localStorage.getItem('sima.tblmode') === 'tabel' ? 'tabel' : 'kartu'; } catch (e) { return 'kartu'; } })();
+  function setTblMode(m) {
+    TBL_MODE = m; try { localStorage.setItem('sima.tblmode', m); } catch (e) { }
+    document.querySelectorAll('.tablewrap').forEach(function (w) {
+      w.classList.toggle('is-tabel', m === 'tabel');
+      w.querySelectorAll('.tblmode button').forEach(function (bt) { var on = bt.getAttribute('data-m') === m; bt.classList.toggle('is-on', on); bt.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    });
+  }
+  function tblKinds(cols) {
+    var hasPri = cols.some(function (c) { return c.pri; }), n = 0;
+    return cols.map(function (c) {
+      if (c.cls && /(^|\s)c-no(\s|$)/.test(c.cls)) return 'no';
+      if (c.t === 'Aksi' || c.act) return 'act';
+      var pri = hasPri ? !!c.pri : n < 3; n++;
+      return pri ? 'pri' : 'det';
+    });
+  }
   function table(cols, rows, emptyEl, o) {
     o = o || {};
     if (!rows.length) return emptyEl;
-    var ths = cols.map(function (c) {
-      if (!c.sort || !o.onSort) return h('th', { scope: 'col', text: c.t });
+    var kinds = tblKinds(cols), first = kinds.indexOf('pri'), hasDet = kinds.indexOf('det') >= 0;
+    function kc(i) { return 'k-' + kinds[i] + (i === first ? ' k-first' : ''); }
+    var ths = cols.map(function (c, i) {
+      if (!c.sort || !o.onSort) return h('th', { scope: 'col', class: kc(i), text: c.t });
       var on = o.sort === c.sort, b = h('button', { class: 'th-sort', type: 'button', 'aria-label': 'Urutkan menurut ' + c.t, onclick: function () { o.onSort(c.sort, on && o.dir === 'asc' ? 'desc' : 'asc'); } }, c.t, h('i', { text: on ? (o.dir === 'asc' ? ' ▲' : ' ▼') : ' ↕' }));
-      return h('th', { scope: 'col', 'aria-sort': on ? (o.dir === 'asc' ? 'ascending' : 'descending') : 'none' }, b);
+      return h('th', { scope: 'col', class: kc(i), 'aria-sort': on ? (o.dir === 'asc' ? 'ascending' : 'descending') : 'none' }, b);
     });
-    return h('div', { class: 'tablewrap' }, h('table', { class: 'stack' },
+    if (hasDet) ths.push(h('th', { scope: 'col', class: 'k-more', 'aria-hidden': 'true' }));
+    var bar = h('div', { class: 'tblmode', role: 'group', 'aria-label': 'Tampilan tabel' }, h('span', { text: 'Tampilan' }),
+      [['kartu', 'Kartu'], ['tabel', 'Tabel']].map(function (m) { return h('button', { type: 'button', 'data-m': m[0], class: m[0] === TBL_MODE ? 'is-on' : '', 'aria-pressed': m[0] === TBL_MODE ? 'true' : 'false', text: m[1], onclick: function () { setTblMode(m[0]); } }); }));
+    return h('div', { class: 'tablewrap' + (TBL_MODE === 'tabel' ? ' is-tabel' : '') }, bar, h('table', { class: 'stack' },
       h('thead', null, h('tr', null, ths)),
-      h('tbody', null, rows.map(function (r, i) { return h('tr', null, cols.map(function (c) { var v = c.f ? c.f(r, i) : r[c.k]; return h('td', { 'data-label': c.t, class: c.cls }, v == null || v === '' ? h('span', { class: 'na', text: '—' }) : v); })); }))));
+      h('tbody', null, rows.map(function (r, i) {
+        var tds = cols.map(function (c, j) { var v = c.f ? c.f(r, i) : r[c.k]; return h('td', { 'data-label': c.t, class: ((c.cls || '') + ' ' + kc(j)).trim() }, v == null || v === '' ? h('span', { class: 'na', text: '—' }) : v); });
+        var tr = h('tr', null, tds);
+        if (hasDet) {
+          var bt = h('button', { class: 'btn btn--ghost btn--sm stk__btn', type: 'button', 'aria-expanded': 'false', text: 'Lihat detail ▾', onclick: function () { var open = tr.classList.toggle('is-open'); bt.setAttribute('aria-expanded', open ? 'true' : 'false'); bt.textContent = open ? 'Sembunyikan detail ▴' : 'Lihat detail ▾'; } });
+          tr.appendChild(h('td', { class: 'k-more' }, bt));
+        }
+        return tr;
+      }))));
   }
   function pager(total, page, size, onPage, onSize) {
     var pages = Math.max(1, Math.ceil(total / size)), from = total ? (page - 1) * size + 1 : 0, to = Math.min(total, page * size);
