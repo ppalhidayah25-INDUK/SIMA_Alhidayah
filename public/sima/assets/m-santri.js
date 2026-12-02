@@ -153,9 +153,19 @@
       save.addEventListener('click', function () {
         var v = form.values(), body = {}; Object.keys(v).forEach(function (k) { if (k.charAt(0) !== '_') body[k] = v[k]; });
         if (!isAl) { body.kamar_id = kamarSel.value || null; body.pendidikan_formal = selJenjang.value ? selJenjang.value + (selKelas.value ? ' ' + selKelas.value : '') : (pfLama ? s.pendidikan_formal : ''); }
+        if (save.disabled) return;
         top.hidden = true; form.errors({}); save.disabled = true; save.textContent = 'Menyimpan…';
-        var req = id ? api('PATCH', '/' + mode + '/' + id, body) : api('POST', '/' + mode, body);
-        req.then(function (r) {
+        function kirim(extra) { return id ? api('PATCH', '/' + mode + '/' + id, body) : api('POST', '/' + mode, Object.assign({}, body, extra || {})); }
+        kirim().catch(function (e) {
+          if (!id && e.status === 409 && e.data && e.data.kode === 'mirip') {
+            var m = e.data.mirip || [], daftar = m.map(function (x) { return x.nama + (x.nis ? ' (NIS ' + x.nis + ')' : ' (belum ada NIS)') + (x.tanggal_lahir ? ', lahir ' + x.tanggal_lahir : '') + (x.status === 'alumni' ? ' — alumni' : ''); }).join('; ');
+            return X.confirmDialog({ title: 'Mungkin data ganda', text: e.message + ' Data yang sudah ada: ' + daftar + '. Jika ini orang yang sama, pilih Batal lalu buka datanya. Jika memang orang berbeda (misalnya kembar atau sepupu), pilih Tetap simpan.', confirmLabel: 'Tetap simpan', danger: true }).then(function (c) {
+              if (!c) { var x = new Error('Penyimpanan dibatalkan. Periksa data yang sudah ada terlebih dahulu.'); x.batal = true; throw x; }
+              return kirim({ tetap_simpan: true });
+            });
+          }
+          throw e;
+        }).then(function (r) {
           var sid = id || r.id, jobs = [];
           var f = fFoto.file(); if (f) jobs.push(['foto', function () { return api('PUT', '/santri/' + sid + '/foto', f); }]);
           if (!isAl) { var k = fKK.file(); if (k) jobs.push(['KK', function () { return api('PUT', '/santri/' + sid + '/kk', k); }]); [[fId, 'identitas'], [fLain, 'pendukung']].forEach(function (x) { var ff = x[0].file(); if (ff) jobs.push(['dokumen ' + x[1], function () { return api('POST', '/santri/' + sid + '/dokumen', { jenis: x[1], nama: ff.nama, data: ff.data }); }]); }); }
@@ -164,7 +174,7 @@
             if (bad.length) toast('Data tersimpan, tetapi unggahan gagal — ' + bad.join('; '), true); else toast(id ? 'Perubahan disimpan.' : (isAl ? 'Alumni' : 'Santri') + ' ditambahkan.');
             location.hash = '#/' + mode + '/' + sid;
           });
-        }).catch(function (e) { save.disabled = false; save.textContent = id ? 'Simpan perubahan' : 'Simpan'; top.hidden = false; top.textContent = e.message; var fl = Object.assign({}, e.fields); if (fl.kamar_id) fl._kmr = fl.kamar_id; form.errors(fl); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        }).catch(function (e) { save.disabled = false; save.textContent = id ? 'Simpan perubahan' : 'Simpan'; top.hidden = false; top.textContent = /duplicate|unique|violates/i.test(e.message || '') ? 'Data ini sepertinya sudah tersimpan. Buka daftar untuk memeriksa sebelum menyimpan lagi.' : e.message; var fl = Object.assign({}, e.fields); if (fl.kamar_id) fl._kmr = fl.kamar_id; form.errors(fl); window.scrollTo({ top: 0, behavior: 'smooth' }); });
       });
       wrap.appendChild(X.head((id ? 'Ubah data ' : 'Tambah ') + (isAl ? 'alumni' : 'santri'), 'Kolom bertanda * wajib diisi. Data yang belum tersedia boleh dikosongkan.', X.link('← Batal', cancel)));
       wrap.appendChild(top); wrap.appendChild(form.el); wrap.appendChild(h('div', { class: 'form__act' }, X.link('Batal', cancel), save));
