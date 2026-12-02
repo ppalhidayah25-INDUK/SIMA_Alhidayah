@@ -390,3 +390,50 @@ button.sy:focus-visible { outline: 2px solid #b9ffd9; outline-offset: 2px; }
 .shell, .modal, .toast { --card: rgba(255, 255, 255, .09); }
 .tools input[type=date], .tools input[type=datetime-local], .tools input[type=search], .fs__grid input[type=datetime-local], .fs__grid input[type=time] { background: rgba(255, 255, 255, .09); color: var(--ink); border-color: rgba(255, 255, 255, .22); }
 .tools .search { width: 260px; max-width: 100%; }
+
+/* ===== LOGIN SIMA tampilan terbagi dua (sapaan + identitas | formulir) — tempel di PALING BAWAH sima.css ===== */
+.lg { overflow-x: hidden; overflow-y: auto; }
+.lg__split { position: relative; width: min(1040px, 100%); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); border-radius: 32px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .26);
+  background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3); box-shadow: 0 40px 80px -36px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .3); animation: lgUp .6s cubic-bezier(.2, .7, .2, 1) backwards; transition: opacity .4s ease, transform .4s ease; }
+.lg__art { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: clamp(28px, 4.5vw, 56px); overflow: hidden; background: linear-gradient(160deg, rgba(4, 39, 29, .78), rgba(8, 74, 54, .5)); }
+.lg__art::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: repeating-linear-gradient(45deg, rgba(230, 211, 160, .07) 0 1px, transparent 1px 38px), repeating-linear-gradient(-45deg, rgba(230, 211, 160, .07) 0 1px, transparent 1px 38px); }
+.lg__art > * { position: relative; }
+.lg__art .lg__logo { width: 84px; height: 84px; margin: 0 0 6px; }
+.lg__kicker { margin: 0; font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-l); }
+.lg__hello { font-family: var(--serif); font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.12; color: #fff; text-wrap: balance; }
+.lg__lead { margin: 0; max-width: 40ch; color: rgba(255, 255, 255, .82); }
+.lg__chips { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lg__chips li { padding: 5px 13px; border-radius: 99px; font-size: .8rem; color: #f1e2b2; background: rgba(255, 255, 255, .08); border: 1px solid rgba(230, 211, 160, .35); }
+.lg__org { margin: 10px 0 0; font-size: .82rem; color: rgba(255, 255, 255, .6); }
+.lg__formside { display: grid; align-content: center; justify-items: center; gap: 18px; padding: clamp(26px, 4vw, 52px); }
+.lg__split .lg__card { width: min(380px, 100%); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.lg__split .lg__card h2 { font-size: 1.8rem; }
+.lg__f.bad input { border-color: #ffb4ab; background: rgba(255, 120, 108, .12); box-shadow: 0 0 0 4px rgba(255, 120, 108, .16); }
+.lg__fe { display: block; margin: 6px 4px 0; font-size: .78rem; color: #ffd0cb; }
+.lg__fe:empty { display: none; }
+.lg__caps { margin: -6px 0 0; font-size: .78rem; color: #f2d27a; }
+.lg__help { margin: 0; font-size: .82rem; color: rgba(255, 255, 255, .68); }
+.lg__go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.lg__go.is-ok { background: linear-gradient(180deg, #c6ffe0, #86e8b8); }
+.lg__spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(4, 39, 41, .25); border-top-color: #04271d; animation: lgSpin .7s linear infinite; }
+.lg__ck svg { width: 22px; height: 22px; fill: none; stroke: #04271d; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 26; stroke-dashoffset: 26; animation: lgDraw .4s ease .05s forwards; }
+.lg__card.is-shake { animation: lgShake .42s ease; }
+.lg__art > *, .lg__card > *, .lg__back { animation: lgUp .55s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 140ms); }
+.lg__back { animation-delay: .6s; }
+.lg.is-leaving .lg__split { opacity: 0; transform: translateY(-12px) scale(.985); }
+.shell { animation: lgFade .45s ease backwards; }
+@keyframes lgUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes lgFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lgSpin { to { transform: rotate(360deg); } }
+@keyframes lgDraw { to { stroke-dashoffset: 0; } }
+@keyframes lgShake { 0%, 100% { transform: none; } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@media (max-width: 860px) {
+  .lg { place-items: start center; padding: 18px 14px 28px; }
+  .lg__split { grid-template-columns: minmax(0, 1fr); border-radius: 26px; margin-block: auto; }
+  .lg__art { padding: 22px 22px 18px; gap: 8px; }
+  .lg__art .lg__logo { width: 60px; height: 60px; }
+  .lg__hello { font-size: 1.75rem; }
+  .lg__chips, .lg__org, .lg__lead { display: none; }
+  .lg__formside { padding: 22px 22px 26px; }
+}
+@media (prefers-reduced-motion: reduce) { .lg__split, .lg__art > *, .lg__card > *, .lg__back, .shell { animation: none; } .lg__ck svg { animation: none; stroke-dashoffset: 0; } }
