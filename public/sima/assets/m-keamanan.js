@@ -273,10 +273,31 @@
   }
   function viewPembinaan() {
     var P = page('pembinaan', 'Data Pembinaan', 'Catatan pembinaan santri. Bersifat internal; dapat terkait pelanggaran atau berdiri sendiri.'), lv;
+    var sel = {}, cur = [], bDel = null, cAll = h('input', { type: 'checkbox', id: 'pmbCentangSemua' }), cnt = h('span', { class: 'muted', role: 'status' });
+    function sync() {
+      var n = Object.keys(sel).length;
+      if (bDel) { bDel.disabled = n === 0; bDel.textContent = 'Hapus massal' + (n ? ' (' + n + ')' : ''); }
+      cAll.checked = !!cur.length && cur.every(function (x) { return sel[x.id]; }); cAll.indeterminate = !cAll.checked && n > 0;
+      cnt.textContent = n ? n + ' catatan dicentang' : '';
+      if (lv && lv.el) Array.prototype.forEach.call(lv.el.querySelectorAll('input.rowchk'), function (c) { c.checked = !!sel[c.dataset.id]; });
+    }
+    cAll.addEventListener('change', function () { if (cAll.checked) cur.forEach(function (x) { sel[x.id] = 1; }); else sel = {}; sync(); });
+    var chkCol = { t: 'Pilih', f: function (x) {
+      var c = h('input', { type: 'checkbox', class: 'rowchk', 'aria-label': 'Centang pembinaan ' + x.nomor }); c.dataset.id = x.id; c.checked = !!sel[x.id];
+      c.addEventListener('change', function () { if (c.checked) sel[x.id] = 1; else delete sel[x.id]; sync(); }); return c; } };
+    function hapusMassal() {
+      var ids = Object.keys(sel).map(Number); if (!ids.length) { toast('Centang dulu catatan pembinaan yang ingin dihapus.', true); return; }
+      api('POST', '/keamanan/pembinaan/hapus-massal', { ids: ids, dry: true }).then(function (d) {
+        if (!d.akan_dihapus) { toast('Catatan yang dipilih tidak ditemukan.', true); return; }
+        X.confirmDialog({ title: 'Hapus ' + d.akan_dihapus + ' catatan pembinaan secara permanen?', text: d.akan_dihapus + ' catatan pembinaan yang Anda centang akan dihapus dan tidak bisa dikembalikan. Pelanggaran yang terkait tidak ikut terhapus. Catatan penghapusan (isi pembinaan, nama santri, dan alasan) tetap tersimpan di riwayat audit. Bila hanya ingin menandai batal, gunakan “Batalkan” pada Detail.', warn: 'Periksa sekali lagi daftar yang dicentang.', reason: 'required', reasonLabel: 'Alasan penghapusan *', danger: true, confirmLabel: 'Ya, hapus ' + d.akan_dihapus + ' catatan' })
+          .then(function (c) { if (c) api('POST', '/keamanan/pembinaan/hapus-massal', { ids: ids, konfirmasi: true, alasan: c.alasan, jumlah: d.akan_dihapus }).then(function (x) { toast(x.dihapus + ' catatan pembinaan dihapus.'); sel = {}; sync(); lv.reload(); }).catch(fail); });
+      }).catch(fail);
+    }
+    bDel = btn('Hapus massal', hapusMassal, { ghost: true, danger: true, disabled: true });
     return loadRef(true).then(function (ref) {
-      lv = X.listView({ endpoint: '/keamanan/pembinaan', search: 'Cari nama, NIS, atau nomor…', defSort: '', cols: [{ t: 'No', f: function (r) { return r._no; }, cls: 'c-no' }, { t: 'Nomor', k: 'nomor' }, { t: 'Tanggal', f: function (r) { return fmtDate(r.tanggal); } }, { t: 'Santri', f: function (r) { return h('div', null, h('b', { text: r.nama }), h('small', { class: 'muted', text: ' ' + (r.nis || '') })); } }, { t: 'Bentuk', k: 'jenis' }, { t: 'Pembina', k: 'pembina' }, { t: 'Terkait', f: function (r) { return r.pelanggaran_nomor || 'Mandiri'; } }, { t: 'Status', f: function (r) { return sp(ST_PMB, r.status); } }, { t: 'Aksi', f: function (r) { return btn('Detail', function () { detailPembinaan(r.id, function () { lv.reload(); }); }, { ghost: true, sm: true }); } }],
+      lv = X.listView({ endpoint: '/keamanan/pembinaan', search: 'Cari nama, NIS, atau nomor…', defSort: '', onLoaded: function (d) { cur = d.rows || []; sync(); }, cols: [chkCol, { t: 'No', f: function (r) { return r._no; }, cls: 'c-no' }, { t: 'Nomor', k: 'nomor' }, { t: 'Tanggal', f: function (r) { return fmtDate(r.tanggal); } }, { t: 'Santri', f: function (r) { return h('div', null, h('b', { text: r.nama }), h('small', { class: 'muted', text: ' ' + (r.nis || '') })); } }, { t: 'Bentuk', k: 'jenis' }, { t: 'Pembina', k: 'pembina' }, { t: 'Terkait', f: function (r) { return r.pelanggaran_nomor || 'Mandiri'; } }, { t: 'Status', f: function (r) { return sp(ST_PMB, r.status); } }, { t: 'Aksi', f: function (r) { return btn('Detail', function () { detailPembinaan(r.id, function () { lv.reload(); }); }, { ghost: true, sm: true }); } }],
         emptyEl: empty('Belum ada catatan pembinaan', 'Klik “Catat pembinaan” untuk menambahkan. Tidak ada data contoh.', 'shield'), filters: [{ k: 'status', label: 'Status', options: Object.keys(ST_PMB).map(function (k) { return { v: k, l: ST_PMB[k][0] }; }) }, { k: 'kelompok', label: 'Jenis kelamin', options: [{ v: 'putra', l: 'Putra' }, { v: 'putri', l: 'Putri' }] }, { k: 'asrama_id', label: 'Asrama', options: opts(ref.asrama) }] });
-      P.body.appendChild(h('div', { class: 'tools tools--start' }, btn('Catat pembinaan', function () { formPembinaan(ref, null, function () { lv.reload(); }); }, { icon: 'plus' }))); P.body.appendChild(lv.el); return P.el;
+      P.body.appendChild(h('div', { class: 'tools tools--start' }, btn('Catat pembinaan', function () { formPembinaan(ref, null, function () { lv.reload(); }); }, { icon: 'plus' }), h('label', { class: 'check' }, cAll, ' Centang semua'), cnt, bDel)); P.body.appendChild(lv.el); return P.el;
     });
   }
 
