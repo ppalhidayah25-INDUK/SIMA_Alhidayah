@@ -6,13 +6,40 @@
   var X = window.SIMA; if (!X || !X.listView) return;
   var h = X.h;
 
-  // ---------- gaya cetak (putih, supaya hemat tinta) ----------
-  var st = document.createElement('style');
-  st.textContent = '.cetak{background:#fff;color:#111;padding:22px 24px;border-radius:12px}.cetak h2{margin:0 0 4px;color:#111;font-size:1.25rem}.cetak p{margin:0 0 12px;color:#444;font-size:.82rem}' +
-    '.cetak table{width:100%;border-collapse:collapse;font-size:.8rem}.cetak th,.cetak td{color:#111;background:#fff;border:1px solid #b9c2bc;padding:6px 8px;text-align:left;vertical-align:top}' +
-    '.cetak th{background:#e8efe9;font-weight:600;text-transform:none;letter-spacing:0;font-size:.78rem}.cetak tbody tr:hover td{background:#fff}.cetak .no{width:38px;text-align:right}' +
-    '@media print{.cetak{padding:0;border-radius:0}.cetak tr{break-inside:avoid}.cetak thead{display:table-header-group}}';
-  document.head.appendChild(st);
+  // ---------- gaya & cetak format surat (sama dengan Laporan Keamanan/Keuangan) ----------
+  function injectSuratCss() {
+    if (window.__suratCss) return; window.__suratCss = true;
+    var css = '.surat{background:#fff;color:#111;font:15px/1.65 "Times New Roman",Times,serif;padding:28px 34px;max-width:820px;margin:0 auto;border:1px solid #d9d9d9}.surat *{color:#111}.surat__kop{display:flex;align-items:center;gap:16px;border-bottom:3px solid #111;padding-bottom:10px;margin-bottom:18px}.surat__kop img{width:78px;height:78px;object-fit:contain}.surat__kop div{flex:1;text-align:center}.surat__kop b{display:block;font-size:1.35em;letter-spacing:.3px}.surat__kop small{display:block;font-size:.85em;line-height:1.4}.surat h2{text-align:center;font-size:1.1em;margin:0;text-decoration:underline;text-transform:uppercase}.surat__no{text-align:center;margin:2px 0 16px}.surat table.sf{border-collapse:collapse;width:100%;margin:6px 0}.surat table.sf td{padding:2px 4px;vertical-align:top}.surat table.sf td:first-child{width:34%}.surat table.sf td:nth-child(2){width:14px}.surat .dots{display:inline-block;min-width:60%;border-bottom:1px dotted #111}.surat p{margin:10px 0;text-align:justify}.surat__ttd{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;margin-top:22px;text-align:center}.surat__ttd>div{min-height:118px}.surat__ttd>.mid{grid-column:1/-1;min-height:90px}.surat__note{max-width:820px;margin:0 auto 10px}#surat-print{display:none}@media print{body.printing-surat>*:not(#surat-print){display:none !important}body.printing-surat #surat-print{display:block !important;position:static !important}html,body.printing-surat{background:#fff !important}#surat-print .surat{border:0;padding:14mm 16mm;max-width:none;font-size:12.5px;line-height:1.5;margin:0}#surat-print .surat__kop img{width:64px;height:64px}#surat-print .surat p{margin:7px 0}#surat-print .surat__ttd{margin-top:14px}#surat-print .surat__ttd>div{min-height:80px}#surat-print .surat__ttd>.mid{min-height:70px}@page{size:A4;margin:0}}.surat table.lap{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0;table-layout:auto}.surat table.lap th,.surat table.lap td{border:1px solid #111;padding:3px 5px;text-align:left;vertical-align:top;word-break:break-word;color:#111;background:none}.surat table.lap th{background:#eee;font-weight:700}.surat table.lap thead{display:table-header-group}.surat table.lap tr{break-inside:avoid}.surat__sign{margin:18px 0 0 58%;text-align:center}.surat__sign{break-inside:avoid}.surat--lap h2{margin-bottom:2px}.surat--lap .surat__no{margin-bottom:12px}@media print{#surat-print .surat table.lap{font-size:10.5px}}.surat__scroll{overflow-x:auto}@media print{#surat-print .surat__scroll{overflow:visible}}.surat table.lap td.nw{white-space:nowrap}';
+    // Situs memakai CSP: elemen <style> sisipan diblokir, jadi pakai stylesheet konstruktif (CSSStyleSheet) yang diizinkan.
+    try { var sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sh]); return; } catch (e) { }
+    var st = document.createElement('style'); st.id = 'surat-css'; st.textContent = css; document.head.appendChild(st);
+  }
+  // Pilihan orientasi kertas cetak (diingat di browser): otomatis / A4 potret / A4 lanskap.
+  function oriSelect() {
+    var s = h('select', { 'aria-label': 'Orientasi kertas cetak' }, h('option', { value: '', text: 'Kertas: otomatis' }), h('option', { value: 'potret', text: 'A4 Potret' }), h('option', { value: 'lanskap', text: 'A4 Lanskap' }));
+    try { s.value = localStorage.getItem('sima_ori') || ''; } catch (e) { }
+    s.addEventListener('change', function () { try { localStorage.setItem('sima_ori', s.value); } catch (e) { } }); return s;
+  }
+  // Cetak lewat salinan surat yang ditaruh langsung di <body> (tidak bergantung pada jendela modal); margin kertas 0 agar tanpa header/footer browser.
+  function cetakSurat(node, orient) {
+    injectSuratCss(); var w = document.createElement('div'); w.id = 'surat-print'; w.appendChild(node.cloneNode(true)); document.body.appendChild(w); document.body.classList.add('printing-surat');
+    var land = null; // laporan dengan banyak kolom dicetak A4 mendatar
+    if ((orient || (node.classList.contains('surat--wide') ? 'lanskap' : 'potret')) === 'lanskap') { try { land = new CSSStyleSheet(); land.replaceSync('@page{size:A4 landscape;margin:0}'); document.adoptedStyleSheets = document.adoptedStyleSheets.concat([land]); } catch (e) { land = null; } }
+    var done = function () { document.body.classList.remove('printing-surat'); if (w.parentNode) w.parentNode.removeChild(w); if (land) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(function (s) { return s !== land; }); land = null; } window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); setTimeout(function () { window.print(); if (!/Firefox/.test(navigator.userAgent)) setTimeout(done, 400); }, 80);
+  }
+  function letterNode(judul, kel, rows, cols) {
+    var idn = 'Pondok Pesantren Alhidayah Induk', logo = h('img', { src: '/logo.png', alt: '', onerror: function () { this.remove(); } });
+    var tbl = h('table', { class: 'lap' }, h('thead', null, h('tr', null, h('th', { text: 'No' }), cols.map(function (c) { return h('th', { text: c.t }); }))),
+      h('tbody', null, rows.map(function (r, i) { return h('tr', null, h('td', { class: 'nw', text: String(i + 1) }), cols.map(function (c) { var v = c.get(r, i); return h('td', { class: /^(NIS|NISN|Tanggal|Tahun)/i.test(c.t) ? 'nw' : '', text: v }); })); })));
+    return h('div', { class: 'surat surat--lap' + (cols.length >= 7 ? ' surat--wide' : '') },
+      h('div', { class: 'surat__kop' }, logo, h('div', null, h('b', { text: idn.toUpperCase() }))),
+      h('h2', { text: judul }), h('div', { class: 'surat__no', text: rows.length + ' data \u00b7 ' + X.fmtDate(X.today()) }),
+      h('p', { text: 'Dengan hormat, berikut kami sampaikan ' + judul.toLowerCase() + ' ' + idn + ' sebanyak ' + rows.length + ' data sesuai pencarian dan filter yang dipilih. Rincian data tercantum pada tabel berikut.' }),
+      h('div', { class: 'surat__scroll' }, tbl),
+      h('p', { text: 'Demikian daftar ini disampaikan untuk dapat dipergunakan sebagaimana mestinya.' }),
+      h('div', { class: 'surat__sign' }, h('div', { text: '..................., ' + X.fmtDate(X.today()) }), h('div', { text: 'Pengurus Pondok,' }), h('div', { style: 'height:56px' }), h('div', null, h('span', { class: 'dots', style: 'min-width:70%' }))));
+  }
 
   // ---------- ambil seluruh data sesuai filter yang sedang aktif ----------
   function fetchAll(o, lv) {
@@ -106,13 +133,9 @@
         .then(function () { b.disabled = false; b.textContent = label; });
     } });
     var bp = h('button', { class: 'btn btn--ghost', type: 'button', text: 'Cetak', onclick: siap(function (rows, cols) {
-      var tbl = h('table', null, h('thead', null, h('tr', null, h('th', { class: 'no', text: 'No' }), cols.map(function (c) { return h('th', { text: c.t }); }))),
-        h('tbody', null, rows.map(function (r, i) { return h('tr', null, h('td', { class: 'no', text: String(i + 1) }), cols.map(function (c) { return h('td', { text: c.get(r, i) }); })); })));
-      var sheet = h('div', { class: 'cetak' }, h('h2', { text: judul + ' — Pondok Pesantren Alhidayah Induk' }), h('p', { text: rows.length + ' baris · dicetak ' + X.fmtTime(Date.now()) + ' oleh ' + X.S.user.nama }), tbl);
-      X.modal(judul, [sheet], function (close) {
-        return [X.btn('Tutup', close, { ghost: true }), X.btn('Cetak', function () {
-          document.body.classList.add('printing'); window.addEventListener('afterprint', function () { document.body.classList.remove('printing'); }, { once: true }); window.print();
-        })];
+      injectSuratCss(); var ln = letterNode(judul, kel, rows, cols), ori = oriSelect();
+      X.modal(judul, [h('div', { class: 'tools tools--start' }, ori), ln], function (close) {
+        return [X.btn('Cetak', function () { cetakSurat(ln, ori.value); }), X.btn('Tutup', close, { ghost: true })];
       }, { wide: true });
     }) });
     var bar = lv.el.querySelector('.lv__bar'); if (bar) { bar.appendChild(bx); bar.appendChild(bp); }
