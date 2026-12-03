@@ -188,7 +188,7 @@
       h('p', { text: 'Demikian surat pernyataan ini saya buat dengan sebenarnya tanpa ada unsur kebohongan atau paksaan dari pihak manapun.' }),
       h('div', { class: 'surat__ttd' },
         h('div', null, h('div', { text: '\u00a0' }), h('div', { text: 'Orang Tua/Wali,' }), h('div', { style: 'height:70px' }), h('div', null, dots(t.nama_wali || t.nama_ayah || '', '70%'))),
-        h('div', null, h('div', { text: '..................., ' + hari }), h('div', { text: 'Yang Membuat Pernyataan,' }), h('div', { style: 'height:20px' }), h('div', { text: 'Materai' }), h('div', { style: 'height:20px' }), h('div', { text: p.nama })),
+        h('div', null, h('div', { text: '..................., ' + hari }), h('div', { text: 'Yang Membuat Pernyataan,' }), h('div', { style: 'height:20px' }), h('div', { text: '' }), h('div', { style: 'height:20px' }), h('div', { text: p.nama })),
         h('div', { class: 'mid' }, h('div', { text: 'Menyetujui,' }), h('div', { text: 'Kepala Pondok' }), h('div', { style: 'height:60px' }), h('div', null, dots('', '40%')))));
   }
   // Cetak lewat salinan surat yang ditaruh langsung di <body> (tidak bergantung pada jendela modal); margin kertas 0 agar tanpa header/footer browser.
