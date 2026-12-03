@@ -28,12 +28,12 @@
     var done = function () { document.body.classList.remove('printing-surat'); if (w.parentNode) w.parentNode.removeChild(w); if (land) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(function (s) { return s !== land; }); land = null; } window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done); setTimeout(function () { window.print(); if (!/Firefox/.test(navigator.userAgent)) setTimeout(done, 400); }, 80);
   }
-  function letterNode(judul, kel, rows, cols) {
-    var idn = 'Pondok Pesantren Alhidayah Induk', logo = h('img', { src: '/logo.png', alt: '', onerror: function () { this.remove(); } });
+  function letterNode(judul, kel, rows, cols, ident) {
+    ident = ident || {}; var idn = ident.nama || 'Pondok Pesantren Alhidayah Induk', alm = [ident.alamat, ident.kontak].filter(Boolean).join(' \u00b7 '), logo = h('img', { src: '/logo.png', alt: '', onerror: function () { this.remove(); } });
     var tbl = h('table', { class: 'lap' }, h('thead', null, h('tr', null, h('th', { text: 'No' }), cols.map(function (c) { return h('th', { text: c.t }); }))),
       h('tbody', null, rows.map(function (r, i) { return h('tr', null, h('td', { class: 'nw', text: String(i + 1) }), cols.map(function (c) { var v = c.get(r, i); return h('td', { class: /^(NIS|NISN|Tanggal|Tahun)/i.test(c.t) ? 'nw' : '', text: v }); })); })));
     return h('div', { class: 'surat surat--lap' + (cols.length >= 7 ? ' surat--wide' : '') },
-      h('div', { class: 'surat__kop' }, logo, h('div', null, h('b', { text: idn.toUpperCase() }))),
+      h('div', { class: 'surat__kop' }, logo, h('div', null, h('b', { text: idn.toUpperCase() }), alm ? h('small', { text: alm }) : null)),
       h('h2', { text: judul }), h('div', { class: 'surat__no', text: rows.length + ' data \u00b7 ' + X.fmtDate(X.today()) }),
       h('p', { text: 'Dengan hormat, berikut kami sampaikan ' + judul.toLowerCase() + ' ' + idn + ' sebanyak ' + rows.length + ' data sesuai pencarian dan filter yang dipilih. Rincian data tercantum pada tabel berikut.' }),
       h('div', { class: 'surat__scroll' }, tbl),
@@ -133,10 +133,13 @@
         .then(function () { b.disabled = false; b.textContent = label; });
     } });
     var bp = h('button', { class: 'btn btn--ghost', type: 'button', text: 'Cetak', onclick: siap(function (rows, cols) {
-      injectSuratCss(); var ln = letterNode(judul, kel, rows, cols), ori = oriSelect();
+      injectSuratCss(); var ori = oriSelect();
+      var kirim = function (ident) { var ln = letterNode(judul, kel, rows, cols, ident);
       X.modal(judul, [h('div', { class: 'tools tools--start' }, ori), ln], function (close) {
         return [X.btn('Cetak', function () { cetakSurat(ln, ori.value); }), X.btn('Tutup', close, { ghost: true })];
-      }, { wide: true });
+      }, { wide: true }); };
+      // identitas pondok (nama, alamat, kontak) diambil dari Pengaturan Keamanan agar sama dengan surat lainnya
+      X.api('GET', '/keamanan/ref').then(function (r) { kirim(r && r.identitas); }).catch(function () { kirim(null); });
     }) });
     var bar = lv.el.querySelector('.lv__bar'); if (bar) { bar.appendChild(bx); bar.appendChild(bp); }
   }
