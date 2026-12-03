@@ -154,16 +154,52 @@
         var a = [btn('Tutup', close, { ghost: true })]; if (p.batal) return a;
         a.unshift(btn('Batalkan', function () { X.confirmDialog({ title: 'Batalkan catatan ' + p.nomor + '?', text: 'Catatan tidak dihapus; tetap tersimpan sebagai dibatalkan dengan alasan.', reason: 'required', reasonLabel: 'Alasan pembatalan *', danger: true, confirmLabel: 'Ya, batalkan' }).then(function (c) { if (c) api('POST', '/keamanan/pelanggaran/' + id + '/batal', { konfirmasi: true, alasan: c.alasan }).then(function () { close(); toast('Catatan dibatalkan.'); reload(); }).catch(fail); }); }, { ghost: true, danger: true }));
         a.unshift(btn('Koreksi', function () { close(); loadRef().then(function (ref) { formPelanggaran(ref, p, reload); }); }, { ghost: true }));
+        a.unshift(btn('Surat pernyataan', function () { suratPelanggaran(p.id); }, { ghost: true }));
         a.unshift(btn('Buat pembinaan', function () { close(); bukaPembinaanDari({ id: p.santri_id, nama: p.nama, nis: p.nis }, { id: p.id, nomor: p.nomor, kategori: p.kategori, tanggal: p.tanggal }, p.deskripsi, p.status, reload); }, { sm: true }));
         Object.keys(ST_PLG).filter(function (k) { return k !== p.status; }).forEach(function (k) { a.unshift(btn('→ ' + ST_PLG[k][0], function () { X.confirmDialog({ title: 'Ubah status menjadi “' + ST_PLG[k][0] + '”?', text: 'Perubahan status tercatat di riwayat.', confirmLabel: 'Ya, ubah' }).then(function (c) { if (c) api('POST', '/keamanan/pelanggaran/' + id + '/status', { konfirmasi: true, status: k }).then(function () { close(); toast('Status diperbarui.'); reload(); }).catch(fail); }); }, { ghost: true, sm: true })); });
         return a;
       }, { wide: true });
     }).catch(fail);
   }
+  // ---------- surat pernyataan pelanggaran ----------
+  function injectSuratCss() {
+    if (document.getElementById('surat-css')) return; var st = document.createElement('style'); st.id = 'surat-css';
+    st.textContent = '.surat{background:#fff;color:#111;font:15px/1.65 "Times New Roman",Times,serif;padding:28px 34px;max-width:820px;margin:0 auto;border:1px solid #d9d9d9}.surat *{color:#111}.surat__kop{display:flex;align-items:center;gap:16px;border-bottom:3px solid #111;padding-bottom:10px;margin-bottom:18px}.surat__kop img{width:78px;height:78px;object-fit:contain}.surat__kop div{flex:1;text-align:center}.surat__kop b{display:block;font-size:1.35em;letter-spacing:.3px}.surat__kop small{display:block;font-size:.85em;line-height:1.4}.surat h2{text-align:center;font-size:1.1em;margin:0;text-decoration:underline;text-transform:uppercase}.surat__no{text-align:center;margin:2px 0 16px}.surat table.sf{border-collapse:collapse;width:100%;margin:6px 0}.surat table.sf td{padding:2px 4px;vertical-align:top}.surat table.sf td:first-child{width:34%}.surat table.sf td:nth-child(2){width:14px}.surat .dots{display:inline-block;min-width:60%;border-bottom:1px dotted #111}.surat p{margin:10px 0;text-align:justify}.surat__ttd{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;margin-top:22px;text-align:center}.surat__ttd>div{min-height:118px}.surat__ttd>.mid{grid-column:1/-1;min-height:90px}.surat__note{max-width:820px;margin:0 auto 10px}@media print{html,body.printing{background:#fff !important}body.printing .modal,body.printing .modal__box,body.printing .modal__b{background:#fff !important;padding:0 !important;margin:0 !important;box-shadow:none !important}body.printing .surat{border:0;padding:0;max-width:none;font-size:12.5px;line-height:1.5}body.printing .surat__kop img{width:64px;height:64px}body.printing .surat p{margin:7px 0}body.printing .surat__ttd{margin-top:14px}body.printing .modal__box,body.printing .modal__b{display:block !important;overflow:visible !important;max-height:none !important}body.printing .scroll{overflow:visible !important;max-height:none !important}body.printing .surat__ttd>div{min-height:88px}body.printing .surat__ttd>.mid{min-height:70px}@page{size:A4;margin:14mm}}';
+    document.head.appendChild(st);
+  }
+  function suratNode(d) {
+    var p = d.pelanggaran, t = d.tambahan || {}, idn = d.identitas || {}, ttl = [t.tempat_lahir, t.tanggal_lahir ? fmtDate(t.tanggal_lahir) : ''].filter(Boolean).join(', ');
+    var ortu = [t.nama_ayah, t.nama_ibu, t.nama_wali].filter(Boolean).join(' / '), sekolah = t.lembaga_pendidikan || t.pendidikan_formal || '', telp = t.wali_telepon || t.telepon || '';
+    function dots(v, minw) { return v ? h('span', { text: v }) : h('span', { class: 'dots', style: minw ? 'min-width:' + minw : '' }); }
+    function row(label, v) { return h('tr', null, h('td', { text: label }), h('td', { text: ':' }), h('td', null, dots(v))); }
+    var logo = h('img', { src: '/logo.png', alt: '', onerror: function () { this.remove(); } });
+    var hari = fmtDate(X.today()), pondok = idn.nama || 'Pondok Pesantren Alhidayah Induk';
+    var kejadian = p.deskripsi + (p.lokasi ? ' (lokasi: ' + p.lokasi + ')' : '') + ' — kejadian ' + fmtDate(p.tanggal) + (p.waktu ? ' pukul ' + p.waktu : '') + '.';
+    return h('div', { class: 'surat' },
+      h('div', { class: 'surat__kop' }, logo, h('div', null, h('b', { text: pondok.toUpperCase() }), idn.alamat ? h('small', { text: idn.alamat }) : null, idn.kontak ? h('small', { text: idn.kontak }) : null)),
+      h('h2', { text: 'Surat Pernyataan' }), h('h2', { text: 'Pelanggaran Peraturan Pondok Pesantren' }), h('div', { class: 'surat__no', text: 'No: ' + p.nomor }),
+      h('p', { text: 'Yang bertanda tangan di bawah ini:' }),
+      h('table', { class: 'sf' }, h('tbody', null, row('1. Nama', p.nama), row('2. Kamar', [p.asrama, p.kamar].filter(Boolean).join(' / ')), row('3. Tempat/Tanggal Lahir', ttl), row('4. Nama Orang Tua/Wali', ortu), row('5. Alamat', t.alamat), row('6. Asal Sekolah/Madrasah', sekolah), row('7. Nomor Telepon', telp))),
+      h('p', { text: 'Dengan ini menyatakan telah melanggar salah satu peraturan ' + pondok + ' yang:' }),
+      h('table', { class: 'sf' }, h('tbody', null, row('Berupa', kejadian), row('Kategori', p.kategori), row('Pernyataan yang ke', String(d.ke)))),
+      h('p', { text: 'Dan bersedia menerima pasal sanksi yang lebih berat apabila mengulangi atau melanggar kembali tata tertib pondok pesantren.' }),
+      h('p', { text: 'Demikian surat pernyataan ini saya buat dengan sebenarnya tanpa ada unsur kebohongan atau paksaan dari pihak manapun.' }),
+      h('div', { class: 'surat__ttd' },
+        h('div', null, h('div', { text: '\u00a0' }), h('div', { text: 'Orang Tua/Wali,' }), h('div', { style: 'height:70px' }), h('div', null, dots(t.nama_wali || t.nama_ayah || '', '70%'))),
+        h('div', null, h('div', { text: '..................., ' + hari }), h('div', { text: 'Yang Membuat Pernyataan,' }), h('div', { style: 'height:20px' }), h('div', { text: 'Materai' }), h('div', { style: 'height:20px' }), h('div', { text: p.nama })),
+        h('div', { class: 'mid' }, h('div', { text: 'Menyetujui,' }), h('div', { text: 'Kepala Pondok' }), h('div', { style: 'height:60px' }), h('div', null, dots('', '40%')))));
+  }
+  function suratPelanggaran(id) {
+    injectSuratCss();
+    api('GET', '/keamanan/pelanggaran/' + id + '/surat').then(function (d) {
+      var info = d.tambahan ? null : h('p', { class: 'note note--warn surat__note', text: 'Data keluarga, alamat, dan sekolah santri hanya terisi otomatis bila dibuka oleh Super Admin. Bagian bertitik dapat ditulis tangan setelah dicetak.' });
+      X.modal('Surat pernyataan ' + d.pelanggaran.nomor, [info, suratNode(d)].filter(Boolean), function (close) { return [btn('Cetak', printNode), btn('Tutup', close, { ghost: true })]; }, { wide: true });
+    }).catch(fail);
+  }
   function viewPelanggaran() {
     var P = page('pelanggaran', 'Data Pelanggaran', 'Catatan pelanggaran santri aktif. Kategori diatur Super Admin; tidak ada kategori atau sanksi bawaan.'), lv;
     return loadRef(true).then(function (ref) {
-      var cols = [{ t: 'No', f: function (r) { return r._no; }, cls: 'c-no' }, { t: 'Nomor', k: 'nomor', sort: 'nomor' }, { t: 'Tanggal', f: function (r) { return fmtDate(r.tanggal) + (r.waktu ? ' ' + r.waktu : ''); }, sort: 'tanggal' }, { t: 'Santri', f: function (r) { return h('div', null, h('b', { text: r.nama }), h('small', { class: 'muted', text: ' ' + (r.nis || '') })); }, sort: 'nama' }, { t: 'Asrama / kamar', f: function (r) { return [jk(r.kelompok), r.asrama, r.kamar].filter(Boolean).join(' · '); } }, { t: 'Kategori', k: 'kategori', sort: 'kategori' }, { t: 'Status', f: function (r) { return r.batal ? pill('Dibatalkan', 'off') : sp(ST_PLG, r.status); }, sort: 'status' }, { t: 'Aksi', f: function (r) { return btn('Detail', function () { detailPelanggaran(r.id, function () { lv.reload(); }); }, { ghost: true, sm: true }); } }];
+      var cols = [{ t: 'No', f: function (r) { return r._no; }, cls: 'c-no' }, { t: 'Nomor', k: 'nomor', sort: 'nomor' }, { t: 'Tanggal', f: function (r) { return fmtDate(r.tanggal) + (r.waktu ? ' ' + r.waktu : ''); }, sort: 'tanggal' }, { t: 'Santri', f: function (r) { return h('div', null, h('b', { text: r.nama }), h('small', { class: 'muted', text: ' ' + (r.nis || '') })); }, sort: 'nama' }, { t: 'Asrama / kamar', f: function (r) { return [jk(r.kelompok), r.asrama, r.kamar].filter(Boolean).join(' · '); } }, { t: 'Kategori', k: 'kategori', sort: 'kategori' }, { t: 'Status', f: function (r) { return r.batal ? pill('Dibatalkan', 'off') : sp(ST_PLG, r.status); }, sort: 'status' }, { t: 'Aksi', f: function (r) { return h('div', { class: 'acts' }, btn('Detail', function () { detailPelanggaran(r.id, function () { lv.reload(); }); }, { ghost: true, sm: true }), r.batal ? null : btn('Surat', function () { suratPelanggaran(r.id); }, { ghost: true, sm: true })); } }];
       lv = X.listView({ endpoint: '/keamanan/pelanggaran', search: 'Cari nama, NIS, atau nomor…', cols: cols, defSort: 'tanggal', defDir: 'desc', emptyEl: empty('Belum ada catatan pelanggaran', 'Klik “Catat pelanggaran” untuk menambahkan. Tidak ada data contoh.', 'shield'),
         filters: [{ k: 'dari', label: 'Dari', type: 'date' }].slice(0, 0).concat([{ k: 'kategori_id', label: 'Kategori', options: opts(ref.kategori_pelanggaran) }, { k: 'status', label: 'Status', options: Object.keys(ST_PLG).map(function (k) { return { v: k, l: ST_PLG[k][0] }; }) }, { k: 'kelompok', label: 'Jenis kelamin', options: [{ v: 'putra', l: 'Putra' }, { v: 'putri', l: 'Putri' }] }, { k: 'asrama_id', label: 'Asrama', options: opts(ref.asrama) }]) });
       var d1 = h('input', { type: 'date', 'aria-label': 'Dari tanggal' }), d2 = h('input', { type: 'date', 'aria-label': 'Sampai tanggal' }), chk = h('label', { class: 'check' }, h('input', { type: 'checkbox' }), ' Tampilkan yang dibatalkan');
