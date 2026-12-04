@@ -302,7 +302,7 @@
       e.preventDefault(); clearErr();
       var bad = false;
       if (!id.value.trim()) { mark(fId, idE, 'Isi username atau email sek to leeeee.'); bad = true; }
-      if (!pw.value) { mark(fPw, pwE, 'Password belum diisi.'); bad = true; }
+      if (!pw.value) { mark(fPw, pwE, 'Password te yooo diisi.'); bad = true; }
       if (bad) { shake(); (id.value.trim() ? pw : id).focus(); return; }
       setBtn('load');
       fetch('/api/sima/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: id.value.trim(), password: pw.value }) })
