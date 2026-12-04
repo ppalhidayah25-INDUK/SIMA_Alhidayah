@@ -293,7 +293,7 @@
       var m = e && e.message || '';
       if (!e || e.status === undefined) return 'Belum bisa terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi.';
       if (e.status === 429 || /terlalu banyak|tunggu|kunci|nonaktif/i.test(m)) return m || 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.';
-      if (e.status === 400 || e.status === 401 || e.status === 403) return 'Username/email atau password belum cocok. Coba periksa lagi, ya.';
+      if (e.status === 400 || e.status === 401 || e.status === 403) return 'Ngawur, isi username/pasword seng genna. Coba cek lagi, 😤.';
       if (e.status >= 500) return 'Server sedang bermasalah. Coba lagi sebentar lagi.';
       return m || 'Belum bisa masuk. Silakan coba lagi.';
     }
