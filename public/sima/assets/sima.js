@@ -314,14 +314,14 @@
         .catch(function (e) { setBtn('idle'); showErr(humane(e)); shake(); pw.value = ''; pw.type = 'password'; eye.querySelector('svg').innerHTML = EYE; pw.focus(); });
     } },
       h('h2', { text: 'Masuk', style: '--i:1' }), h('p', { class: 'csub', style: '--i:2', text: 'Ojo lali username atau email akun SIMA panjenengan.' }), err, fId, fPw, caps, b,
-      h('p', { class: 'lg__help', style: '--i:6', text: 'Lupa password? Hubungi Admin pondok untuk mengaturnya ulang.' }));
+      h('p', { class: 'lg__help', style: '--i:6', text: 'Lupa password? Kok isoooo!!!, coba di inget lagi.' }));
     var logo = h('img', { src: '/logo.png', alt: 'Logo Al Hidayah', onerror: function () { this.replaceWith(ico('mosque')); } });
     var art = h('section', { class: 'lg__art' },
       h('div', { class: 'lg__logo', style: '--i:0' }, logo),
       h('p', { class: 'lg__kicker', style: '--i:1', text: 'Sistem Informasi Manajemen Al Hidayah Induk' }),
       h('h1', { class: 'lg__hello', style: '--i:2', text: 'Selamat datang kembali' }),
       h('p', { class: 'lg__lead', style: '--i:3', text: 'Masuk untuk melanjutkan pengelolaan manajemen Pondok Pesantren Alhidayah Induk.' }),
-      h('ul', { class: 'lg__chips', style: '--i:4', 'aria-label': 'Isi SIMA' }, ['Data santri', 'Keuangan', 'Keamanan', 'Pendidikan', 'Berita dan galeri'].map(function (t) { return h('li', { text: t }); })),
+      h('ul', { class: 'lg__chips', style: '--i:4', 'aria-label': 'Isi SIMA' }, [].map(function (t) { return h('li', { text: t }); })),
       h('p', { class: 'lg__org', style: '--i:5', text: 'Pondok Pesantren Alhidayah Induk' }));
     var side = h('div', { class: 'lg__formside' }, form, h('a', { class: 'lg__back', href: '/', text: '← Kembali ke website pondok' }));
     var bg = h('div', { class: 'lg__bg', 'aria-hidden': 'true' }, h('i', { class: 'lg__orb lg__orb--1' }), h('i', { class: 'lg__orb lg__orb--2' }), h('i', { class: 'lg__orb lg__orb--3' }));
